@@ -233,26 +233,25 @@ jobs:
           echo "worker_url=$WORKER_URL" >> $GITHUB_OUTPUT
           echo "✅ Setup completed."
 
-      - name: ♻️ Initialize database
+      - name: 健康检查（数据库由 Worker 自动初始化/迁移）
         run: |
-          echo "🛠️ Starting database initialization..."
+          echo "🛠️ 部署后健康检查..."
           sleep 15
-          
+
           WORKER_URL="${CUSTOM_DOMAIN:+https://$CUSTOM_DOMAIN}"
           WORKER_URL="${WORKER_URL:-${{ steps.deploy.outputs.worker_url }}}"
-          
+
           if [ -z "$WORKER_URL" ]; then
             echo "❌ Preview URL not available. Please set CUSTOM_DOMAIN."
             exit 1
           fi
-          
-          HTTP_CODE=$(curl -sL -w "%{http_code}" -o response.txt "$WORKER_URL/api/init/${JWT_SECRET}")
-          RESPONSE_BODY=$(cat response.txt)
 
-          if [ "$RESPONSE_BODY" = "success" ]; then
-            echo "✅ Setup completed."
+          HTTP_CODE=$(curl -sL -w "%{http_code}" -o response.txt "$WORKER_URL/api/setting/websiteConfig")
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "✅ 线上服务正常，数据库将在首次访问时自动初始化/迁移。"
           else
-            echo "❌ Failed. HTTP: $HTTP_CODE, Response: $RESPONSE_BODY"
+            echo "❌ 健康检查失败. HTTP: $HTTP_CODE, Response: $(cat response.txt)"
             exit 1
           fi
 

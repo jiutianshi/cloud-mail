@@ -32,12 +32,14 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
       CI: 'true'
     steps:
       - name: 检出仓库
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          token: ${{ secrets.PUSH_TOKEN }}
 
       - name: 同步上游代码
         id: sync
@@ -141,5 +143,8 @@ jobs:
       - name: 同步回仓库
         if: steps.sync.outputs.changed == 'true'
         run: |
+          set -e
+          # 用带 workflows 写权限的 PAT 推送，避免默认 GITHUB_TOKEN 无权更新 .github/workflows
+          git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git"
           git push origin HEAD:main
           echo "fork 的 main 已同步到 $(git log -1 --format=%h)"
