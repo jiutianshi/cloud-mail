@@ -103,16 +103,21 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm wrangler deploy -c deploy.toml
 
-      - name: 升级数据库
+      - name: 健康检查（数据库由 Worker 自动初始化/迁移）
         if: steps.sync.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
         run: |
+          # 上游已移除手动 /api/init 接口：数据库在首次请求时由 Worker 自动初始化/迁移。
+          # 这里只做部署后健康检查：访问公开站点配置接口，等待线上 Worker 可正常响应。
           for i in 1 2 3; do
-            R=$(curl -sS -m 90 "https://${SITE_DOMAIN}/api/init/${JWT_SECRET}" || true)
-            echo "第 $i 次 init 返回：$R"
-            if [ "$R" = "success" ]; then exit 0; fi
+            CODE=$(curl -sS -m 30 -o /dev/null -w "%{http_code}" "https://${SITE_DOMAIN}/api/setting/websiteConfig" || true)
+            echo "第 $i 次健康检查 HTTP 状态：${CODE}"
+            if [ "$CODE" = "200" ]; then
+              echo "线上服务正常，数据库将在首次访问时自动初始化/迁移"
+              exit 0
+            fi
             sleep 10
           done
-          echo "数据库升级失败"; exit 1
+          echo "健康检查失败：线上服务未正常响应"; exit 1
 
       - name: 确保收信路由与占位解析存在
         if: steps.sync.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
